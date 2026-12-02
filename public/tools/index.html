@@ -38,7 +38,8 @@
   .group button:first-child { border-radius: 4px 0 0 4px; }
   .group button:last-child { border-radius: 0 4px 4px 0; }
   label { display: flex; align-items: center; gap: 6px; }
-  input[type=range] { width: 90px; accent-color: var(--neon); }
+  input[type=range] { width: 76px; accent-color: var(--neon); }
+  input[type=color] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--line); background: none; }
   input[type=checkbox] { accent-color: var(--neon); }
   input[type=file], video { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; } /* el vídeo va en el DOM para que el navegador siga decodificando */
   .spacer { flex: 1; }
@@ -63,7 +64,7 @@
     <button data-mode="crt" aria-pressed="true">CRT</button><button data-mode="nrm">Normals</button><button data-mode="mix">CRT + Normals</button>
   </div>
   <div class="group" id="shows">
-    <button data-show="both" aria-pressed="true">Compare</button><button data-show="one">Result</button><button data-show="map" class="only-nrm">Normal map</button>
+    <button data-show="both" aria-pressed="true">Compare</button><button data-show="one">Result</button><button data-show="map" class="only-nrm">Normal map</button><button data-show="mask" class="only-nrm">Light mask</button>
   </div>
   <span class="tools crt">
   <label>Signal
@@ -76,11 +77,14 @@
   <span class="tools nrm">
     <label>Type
       <select id="ntype">
-        <option value="character">Character</option><option value="object" selected>Object</option><option value="terrain">Terrain</option>
+        <option value="character">Character</option><option value="object" selected>Object</option><option value="terrain">Terrain</option><option value="architecture">Architecture</option>
       </select>
     </label>
     <span id="nsliders" class="tools"></span>
     <label><input type="checkbox" id="merge" checked>Merge outlines</label>
+    <span id="msliders" class="tools"></span>
+    <label>Light<input type="color" id="lcol" value="#ffffff"></label>
+    <span id="lsliders" class="tools"></span>
   </span>
   <span class="spacer"></span>
   <span id="err" style="color:#f66"></span>
@@ -96,11 +100,18 @@ const SLIDERS = [ // contenedor, id, etiqueta, min, max, paso, valor
   ['sliders', 'dotSize', 'Dot', 1, 8, .25, 2],
   ['sliders', 'bright', 'Brightness', 0, 2, .01, 1],
   ['sliders', 'glowI', 'Glow', 0, 1, .01, .15],
-  ['nsliders', 'nstr', 'Strength', 0, 2, .05, 1],     // inclinación de los planos
-  ['nsliders', 'edge', 'Edge width', 0, 8, 1, 3],        // pasadas de suavizado del relieve: más = bordes más anchos
+  ['nsliders', 'shape', 'Shape', 0, 2, .05, 1],      // relieve antes de calcular la normal
+  ['nsliders', 'nstr', 'Normal', 0, 2, .05, 1],      // inclinación de las normales ya calculadas
+  ['nsliders', 'edge', 'Edge width', 0, 8, 1, 3],    // pasadas de suavizado del relieve: más = bordes más anchos
   ['nsliders', 'facets', 'Facets', 0, 100, 1, 35],   // facilidad para partir manchas grandes en caras; 0 = nunca
-  ['nsliders', 'lz', 'Light height', .02, .5, .01, .12], // en proporción al tamaño del sprite
-  ['nsliders', 'lr', 'Light range', .1, 1.5, .01, .35],
+  ['msliders', 'floor', 'Darkest', 0, 255, 1, 20],   // luz mínima que recibe la zona más oscura
+  ['msliders', 'ceiling', 'Lightest', 0, 255, 1, 255],
+  ['msliders', 'cavity', 'Cavity', 0, 100, 1, 35],   // oscurecer zonas rodeadas de otras más claras
+  ['msliders', 'maskmix', 'Mask', 0, 1, .01, 1],     // cuánto se aplica la máscara a la luz
+  ['lsliders', 'power', 'Power', 0, 6, .05, 2.5],
+  ['lsliders', 'amb', 'Ambient', 0, 1, .01, .15],
+  ['lsliders', 'lz', 'Light height', .02, .5, .01, .12], // en proporción al tamaño del sprite
+  ['lsliders', 'lr', 'Light range', .1, 1.5, .01, .35],
 ];
 // ponytail: valores fijos (los de Ware); devolver uno a SLIDERS lo convierte en control
 const FIXED = { slotH: 3, gap: .4, soft: .3, curve: 1.05 }; // soft incluye el desenfoque de la máscara (antes un blur 3x3 aparte, 9 veces más caro)
@@ -123,8 +134,12 @@ for (const [parent, id, text, min, max, step, value] of SLIDERS) {
   inputs[id] = i;
 }
 const v = id => inputs[id] ? +inputs[id].value : FIXED[id];
-$('lines').onchange = $('merge').onchange = changed;
-$('ntype').onchange = () => { inputs.facets.value = PRESETS[$('ntype').value].facets; changed(); };
+$('lines').onchange = $('merge').onchange = $('lcol').oninput = changed;
+$('ntype').onchange = () => { // el preset fija relieve, caras y suavizado, como en la referencia
+  const P = PRESETS[$('ntype').value];
+  for (const k of ['shape', 'facets', 'edge']) { inputs[k].value = P[k]; inputs[k].oninput(); }
+  changed();
+};
 function group(id, key, pick) { // botones excluyentes
   $(id).onclick = e => {
     if (!e.target.dataset[key]) return;
@@ -132,10 +147,10 @@ function group(id, key, pick) { // botones excluyentes
     pick(e.target.dataset[key]);
   };
 }
-group('shows', 'show', x => { show = x; changed(); });
+group('shows', 'show', x => { show = x; changed(); label(); }); // el botón de descarga cambia con la vista
 group('modes', 'mode', x => {
   document.body.dataset.mode = x;
-  if (x !== 'nrm' && show === 'map') $('shows').children[1].click(); // "Normal map" solo existe en Normales
+  if (x !== 'nrm' && show !== 'both' && show !== 'one') $('shows').children[1].click(); // "Normal map" y "Light mask" solo existen en Normales
   changed(); label();
 });
 $('full').onclick = () => document.querySelector('main').requestFullscreen();
@@ -270,7 +285,7 @@ source.width = 160; source.height = 90;
 const isVideo = () => source.tagName === 'VIDEO';
 const size = () => [source.videoWidth || source.width, source.videoHeight || source.height];
 const animated = () => isVideo() || anim;
-const label = () => $('save').textContent = mode() === 'nrm' ? 'Download normal map' : animated() ? 'Download video' : 'Download PNG';
+const label = () => $('save').textContent = mode() === 'nrm' ? (show === 'mask' ? 'Download light mask' : 'Download normal map') : animated() ? 'Download video' : 'Download PNG';
 
 async function load(file) {
   if (!file) return;
@@ -378,8 +393,10 @@ function download(blob, name) {
 $('save').onclick = () => {
   if (mode() === 'nrm') {
     if (!N) return;
-    tctx.putImageData(N.map, 0, 0);
-    return tmp.toBlob(b => download(b, 'normals.png'));
+    const isMask = show === 'mask';
+    tmp.width = N.w; tmp.height = N.h;
+    tctx.putImageData(isMask ? N.maskMap : N.map, 0, 0);
+    return tmp.toBlob(b => download(b, isMask ? 'light-mask.png' : 'normals.png'));
   }
   if (!animated()) { dirty = true; render(performance.now()); return out.toBlob(b => download(b, 'crt.png')); } // dibujar y leer en el mismo turno
   // Vídeo o GIF: se reproduce una vez desde el principio y se graba el canvas en tiempo real
@@ -413,10 +430,11 @@ $('save').onclick = () => {
 // el relieve sale sobre todo del sombreado que ya tiene el dibujo, y cada mancha de color recibe
 // UNA dirección plana, redondeada a 8 direcciones y 4 inclinaciones. Nada de volumen 3D continuo.
 // ponytail: sin preset Arquitectura, sin máscara de luz y sin edición a mano; añadir si se echan en falta.
-const PRESETS = { // cap: px de borde que cuentan; convex: peso de la silueta; lum: peso del brillo; facets: facilidad para partir manchas grandes
-  character: { cap: 8, convex: .65, lum: 1.2, strength: .65, facets: 15 },
-  object: { cap: 16, convex: .65, lum: 2.1, strength: 1, facets: 35 },
-  terrain: { cap: 16, convex: .12, lum: 4, strength: 1.1, facets: 50 },
+const PRESETS = { // cap: px de borde que cuentan; convex: peso de la silueta; lum: peso del brillo; shape/facets/edge: valores por defecto del preset
+  character: { cap: 8, convex: .65, lum: 1.2, shape: .65, facets: 15, edge: 2 },
+  object: { cap: 16, convex: .65, lum: 2.1, shape: 1, facets: 35, edge: 3 },
+  terrain: { cap: 16, convex: .12, lum: 4, shape: 1.1, facets: 50, edge: 3 },
+  architecture: { cap: 16, convex: 0, lum: 3.5, shape: 1, facets: 20, edge: 1, flat: true }, // planos rectos: inclinación fija
 };
 const nc = $('nrm'), nctx = nc.getContext('2d');
 const tmp = document.createElement('canvas'), tctx = tmp.getContext('2d', { willReadFrequently: true });
@@ -424,11 +442,11 @@ const LIN = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);     
 const SRGB = Uint8Array.from({ length: 1025 }, (_, i) => 255 * (i / 1024) ** (1 / 2.2));    // y vuelta
 let N = null, lightPos = null;
 
-function quantize(x, y, z, out, o) { // 8 direcciones de brújula x 4 inclinaciones (o plano de frente)
+function quantize(x, y, z, out, o, flat, shape) { // 8 direcciones de brújula x 4 inclinaciones (o plano de frente)
   const tilt = Math.hypot(x, y) / (Math.hypot(x, y, z) || 1);
   if (tilt < .12) { out[o] = out[o + 1] = 0; out[o + 2] = 1; return; }
   const angle = Math.round(Math.atan2(y, x) / (Math.PI / 4)) * Math.PI / 4;
-  const el = tilt < .3 ? .24 : tilt < .6 ? .48 : tilt < .85 ? .72 : .9;
+  const el = flat ? Math.min(.9, .6 * shape) : tilt < .3 ? .24 : tilt < .6 ? .48 : tilt < .85 ? .72 : .9;
   out[o] = Math.cos(angle) * el; out[o + 1] = Math.sin(angle) * el; out[o + 2] = Math.sqrt(1 - el * el);
 }
 
@@ -439,7 +457,7 @@ function normals() {
   tmp.width = w; tmp.height = h;
   tctx.drawImage(source, 0, 0);
   const alb = tctx.getImageData(0, 0, w, h).data, px = new Uint32Array(alb.buffer, alb.byteOffset, n);
-  const P = PRESETS[$('ntype').value], scale = P.strength * v('nstr'), facets = v('facets');
+  const P = PRESETS[$('ntype').value], scale = v('shape'), facets = v('facets');
 
   // Silueta: alfa; si la imagen no tiene transparencia, el color de la esquina superior izquierda es el fondo
   const opaque = alb[3] > 127, inside = new Uint8Array(n), lum = new Float32Array(n);
@@ -533,7 +551,7 @@ function normals() {
     }
     // Contorno: mancha de 1-2 px, u oscura y fina. Heredará la dirección de lo que tiene al lado
     thin[c] = $('merge').checked && (count <= 2 || lum[order[a]] <= lo + range * .24 && interior / count < .15);
-    quantize(sx, sy, sz, base, 0);
+    quantize(sx, sy, sz, base, 0, P.flat, scale);
 
     let split = false;
     if (facets > 0 && count >= Math.round(180 - facets * 1.1)) {
@@ -543,7 +561,7 @@ function normals() {
         if ((fs[i * 3] * fs[j * 3] + fs[i * 3 + 1] * fs[j * 3 + 1] + fs[i * 3 + 2] * fs[j * 3 + 2]) / (li * lj) < .8 - facets * .001) split = true;
       }
       if (split) for (let k = 0; k < 5; k++) {
-        if (fc[k] >= min) quantize(fs[k * 3], fs[k * 3 + 1], fs[k * 3 + 2], fq, k * 3);
+        if (fc[k] >= min) quantize(fs[k * 3], fs[k * 3 + 1], fs[k * 3 + 2], fq, k * 3, P.flat, scale);
         else fq.set(base, k * 3);
       }
     }
@@ -566,11 +584,41 @@ function normals() {
     if (p < n - w && inside[p + w] && !done[p + w]) take(p + w, p);
   }
 
-  const map = new ImageData(w, h), m = map.data;
+  // Normal strength: inclina las normales ya calculadas, sin tocar el relieve
+  const map = new ImageData(w, h), m = map.data, gain = v('nstr');
   for (let i = 0; i < n; i++) if (inside[i]) {
+    const x = flat[i * 3] * gain, y = flat[i * 3 + 1] * gain, z = flat[i * 3 + 2], len = Math.sqrt(x * x + y * y + z * z) || 1;
+    flat[i * 3] = x / len; flat[i * 3 + 1] = y / len; flat[i * 3 + 2] = z / len;
     m[i * 4] = (flat[i * 3] + 1) * 127.5; m[i * 4 + 1] = (flat[i * 3 + 1] + 1) * 127.5; m[i * 4 + 2] = (flat[i * 3 + 2] + 1) * 127.5; m[i * 4 + 3] = 255;
   }
-  N = { w, h, alb, inside, dirs: flat, map, img: new ImageData(w, h), albedo: new ImageData(alb, w, h) };
+
+  // Light mask: cuánta luz recibe cada mancha según su brillo, con las rodeadas de zonas más claras oscurecidas (Cavity)
+  const mask = new Float32Array(n), maskMap = new ImageData(w, h), mm = maskMap.data;
+  const floor = v('floor') / 255, ceiling = v('ceiling') / 255, cavity = v('cavity') / 100;
+  for (let c = 0; c < start.length - 1; c++) {
+    const a = start[c], b = start[c + 1], value = lum[order[a]];
+    const t = range > 1e-5 ? (value - lo) / range : .75;
+    let receive = floor + (1 - floor) * t ** 1.15;
+    if (cavity && t < .35) {
+      let surrounded = 0;
+      for (let q = a; q < b; q++) {
+        const p = order[q], x = p % w;
+        let higher = 0, total = 0;
+        for (const k of [x ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w])
+          if (k >= 0 && k < n && inside[k] && lab[k] !== c) { total++; if (lum[k] > value + range * .15) higher++; }
+        if (total && higher / total > .5) surrounded++;
+      }
+      receive *= 1 - cavity * Math.min(1, surrounded / Math.max(1, Math.sqrt(b - a)));
+    }
+    receive = Math.max(0, Math.min(ceiling, receive));
+    for (let q = a; q < b; q++) {
+      const p = order[q];
+      mask[p] = receive;
+      mm[p * 4] = mm[p * 4 + 1] = mm[p * 4 + 2] = receive * 255; mm[p * 4 + 3] = 255;
+    }
+  }
+
+  N = { w, h, alb, inside, dirs: flat, map, mask, maskMap, img: new ImageData(w, h), albedo: new ImageData(alb, w, h) };
   light();
 }
 
@@ -579,21 +627,21 @@ function normals() {
 // Mezcla: siempre albedo | sprite iluminado, que es la textura de entrada del CRT.
 function light() {
   if (!N) return;
-  const { w, h, alb, inside, dirs, map, img, albedo } = N, mix = mode() === 'mix', o = img.data, big = Math.max(w, h);
-  const panels = mix ? [albedo, img] : show === 'both' ? [img, map] : show === 'map' ? [map] : [img];
+  const { w, h, alb, inside, dirs, map, mask, maskMap, img, albedo } = N, mix = mode() === 'mix', o = img.data, big = Math.max(w, h);
+  const panels = mix ? [albedo, img] : show === 'both' ? [img, map] : show === 'map' ? [map] : show === 'mask' ? [maskMap] : [img];
   if (nc.width !== panels.length * w || nc.height !== h) { nc.width = panels.length * w; nc.height = h; }
   const [lx, ly] = lightPos || [w * .25, h * .2], lz = big * v('lz'), r2 = (big * v('lr')) ** 2;
+  const amb = v('amb'), power = v('power'), mix2 = v('maskmix'), hex = $('lcol').value;
+  const lc = [1, 3, 5].map(i => LIN[parseInt(hex.slice(i, i + 2), 16)]); // color de la luz, en luz lineal
   if (panels.includes(img)) for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-    let k = .15; // luz ambiente (y fondo)
+    let direct = 0;
     if (inside[i]) {
       const dx = lx - x, dy = y - ly, d2 = dx * dx + dy * dy + lz * lz;
       const dot = dirs[i * 3] * dx + dirs[i * 3 + 1] * dy + dirs[i * 3 + 2] * lz;
-      if (dot > 0) k += 2.5 * dot / Math.sqrt(d2) / (1 + d2 / r2);
+      if (dot > 0) direct = power * dot / Math.sqrt(d2) / (1 + d2 / r2) * (1 - mix2 + mix2 * mask[i]);
     }
-    k *= 1024; // se ilumina en luz lineal; SRGB[] devuelve a pantalla
-    o[i * 4] = SRGB[Math.min(1024, LIN[alb[i * 4]] * k) | 0];
-    o[i * 4 + 1] = SRGB[Math.min(1024, LIN[alb[i * 4 + 1]] * k) | 0];
-    o[i * 4 + 2] = SRGB[Math.min(1024, LIN[alb[i * 4 + 2]] * k) | 0];
+    for (let c = 0; c < 3; c++) // se ilumina en luz lineal; SRGB[] devuelve a pantalla
+      o[i * 4 + c] = SRGB[Math.min(1024, LIN[alb[i * 4 + c]] * (amb + direct * lc[c]) * 1024) | 0];
     o[i * 4 + 3] = alb[i * 4 + 3];
   }
   panels.forEach((p, i) => nctx.putImageData(p, i * w, 0));
