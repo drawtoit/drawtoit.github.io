@@ -57,6 +57,7 @@ export const hellshot = {
       video: new URL("../assets/HellshotGameplayLoop.mp4", import.meta.url).href,
       src: new URL("../assets/HellshotGameplayThumb.jpg", import.meta.url).href,
       alt: "Hellshot gameplay",
+      sound: true,
       seed: 7,
     },
     {
@@ -74,11 +75,39 @@ export const hellshot = {
 
 export const projects = [
   {
+    id: "necrotone",
+    title: "Necrotone",
+    tags: ["SCREAM JAM 2026", "Winner"],
+    mobile: true,
+    description:
+      "Made for SCREAM JAM 2026, where it won first place out of 251 entries. I made the whole game by myself.",
+    itchUrl: "https://drawtoit.itch.io/necrotone",
+    media: [
+      {
+        video: new URL("../assets/NecrotoneCover.mp4", import.meta.url).href,
+        src: new URL("../assets/NecrotoneCover.jpg", import.meta.url).href,
+        alt: "Necrotone cover",
+        seed: 31,
+      },
+      {
+        video: new URL("../assets/NecrotoneGameplayLoop.mp4", import.meta.url).href,
+        src: new URL("../assets/NecrotoneGameplayThumb.jpg", import.meta.url).href,
+        alt: "Necrotone gameplay",
+        sound: true,
+        seed: 31 * 2,
+      },
+      { src: new URL("../assets/NecrotoneScreenshot1.png", import.meta.url).href, alt: "Miwa's letter welcoming you to the band", seed: 31 * 3 },
+      { src: new URL("../assets/NecrotoneScreenshot2.jpg", import.meta.url).href, alt: "Lightning strike over the ritual", seed: 31 * 5 },
+      { src: new URL("../assets/NecrotoneScreenshot3.png", import.meta.url).href, alt: "Devotion upgrade tree", seed: 31 * 7 },
+    ],
+  },
+  {
     id: "dorado",
     title: "Dorado",
     tags: ["GB JAM 14"],
+    mobile: true,
     description:
-      "Made for GB JAM 14 around the theme \"old gold\". I made the whole game except the music and sound effects.",
+      "Made for GB JAM 14 around the theme \"old gold\", where it placed 8th out of 628 entries. I made the whole game except the music and sound effects.",
     itchUrl: "https://drawtoit.itch.io/dorado",
     media: [
       {
@@ -123,7 +152,7 @@ export const projects = [
     title: "Oniria",
     tags: ["B1T JAM 5", "Winner"],
     description:
-      "Made for B1T JAM 5 around the theme \"sleep\". I made the whole game except the music, and it was one of the winners out of 175 entries.",
+      "Made for B1T JAM 5 around the theme \"sleep\". I made the whole game except the music, and it was one of the winners out of 173 entries.",
     itchUrl: "https://drawtoit.itch.io/oniria",
     media: [
       { src: new URL("../assets/OniriaCover.png", import.meta.url).href, alt: "Oniria cover", seed: 23 },

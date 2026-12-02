@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { Volume2, VolumeX } from "lucide-react";
+
 const PALETTE = ["#0b1424", "#101c33", "#16294a", "#1f3d69", "#2a5c93", "#38e1ff"];
 const N = 10;
 
@@ -17,6 +20,45 @@ export function Media({ img, className = "" }) {
     <img src={img.src} alt={img.alt} loading="lazy" className={`pixelated h-full w-full object-cover ${className}`} />
   ) : (
     <Placeholder seed={img.seed} className={className} />
+  );
+}
+
+export function Video({ item }) {
+  const [muted, setMuted] = useState(true);
+  if (item.controls) {
+    return (
+      <video
+        src={item.video}
+        autoPlay
+        controls
+        playsInline
+        aria-label={item.alt}
+        className="h-full w-full object-cover"
+      />
+    );
+  }
+  return (
+    <>
+      <video
+        src={item.video}
+        autoPlay
+        muted={muted}
+        loop
+        playsInline
+        aria-label={item.alt}
+        className="h-full w-full object-cover"
+      />
+      {item.sound && (
+        <button
+          type="button"
+          onClick={() => setMuted((m) => !m)}
+          aria-label={muted ? "Activar sonido" : "Silenciar"}
+          className="absolute bottom-3 right-3 rounded-full border border-white/15 bg-void/60 p-2 text-ink backdrop-blur-sm transition-colors hover:border-neon/50 hover:text-neon"
+        >
+          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        </button>
+      )}
+    </>
   );
 }
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ExternalLink, Play } from "lucide-react";
-import { Media } from "./Placeholder.jsx";
+import { ExternalLink, Play, Smartphone } from "lucide-react";
+import { Media, Video } from "./Placeholder.jsx";
 import { projects } from "../data/content.js";
 
 function ProjectCard({ project }) {
@@ -22,15 +22,7 @@ function ProjectCard({ project }) {
               className="h-full w-full"
             >
               {media[active].video ? (
-                <video
-                  src={media[active].video}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  aria-label={media[active].alt}
-                  className="h-full w-full object-cover"
-                />
+                <Video item={media[active]} />
               ) : (
                 <Media img={media[active]} />
               )}
@@ -69,11 +61,21 @@ function ProjectCard({ project }) {
             {project.tags.map((t) => (
               <span
                 key={t}
-                className="rounded-full border border-neon/25 bg-neon/5 px-3 py-1 text-xs font-medium text-neon"
+                className={`rounded-full border px-3 py-1 text-xs ${
+                  t === "Winner"
+                    ? "border-yellow-300/60 bg-yellow-300/10 font-semibold text-yellow-300"
+                    : "border-neon/25 bg-neon/5 font-medium text-neon"
+                }`}
               >
                 {t}
               </span>
             ))}
+            {project.mobile && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ff2d78]/60 bg-[#ff2d78]/10 px-3 py-1 text-xs font-semibold text-[#ff2d78]">
+                <Smartphone size={12} />
+                Available on mobile
+              </span>
+            )}
           </div>
         </div>
 

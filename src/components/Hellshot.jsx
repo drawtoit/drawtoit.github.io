@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Crosshair, ExternalLink, Palette, Play, Skull, Zap } from "lucide-react";
 import Section from "./Section.jsx";
-import { Media } from "./Placeholder.jsx";
+import { Media, Video } from "./Placeholder.jsx";
 import Projects from "./Projects.jsx";
 import { hellshot } from "../data/content.js";
 
@@ -49,16 +49,7 @@ export default function Hellshot() {
                     className="relative h-full w-full"
                   >
                     {current.video ? (
-                      <video
-                        src={current.video}
-                        autoPlay
-                        muted={!current.controls}
-                        loop={!current.controls}
-                        controls={current.controls}
-                        playsInline
-                        aria-label={current.alt}
-                        className="h-full w-full object-cover"
-                      />
+                      <Video item={current} />
                     ) : (
                       <Media img={current} />
                     )}
