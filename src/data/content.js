@@ -173,6 +173,20 @@ export const pixelArtCategories = ["Commissions", "Personal Work"];
 
 export const pixelArt = [
   {
+    id: 28,
+    title: "Goruma",
+    tag: "Portrait",
+    category: "Commissions",
+    ratio: "aspect-video",
+    video: new URL("../assets/Goruma.mp4", import.meta.url).href,
+    sound: true,
+    credit: "Client · Reborn Planet Studios",
+    description:
+      "Character portrait made for Reborn Planet Studios. The brief asked for a character for a survival game set at sea.",
+    src: null,
+    seed: 280,
+  },
+  {
     id: 17,
     title: "Gothic Church",
     tag: "Environment",
