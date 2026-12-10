@@ -238,7 +238,7 @@ export default function PixelGallery() {
                     </span>
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
-                    {item.sound && (
+                    {withFrame(item).sound && (
                       <button
                         type="button"
                         onClick={() => setMuted((m) => !m)}
