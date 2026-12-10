@@ -9,6 +9,8 @@ const FILTERS = ["All", ...pixelArtCategories];
 
 const DEFAULT_VOLUME = 0.35;
 
+const slug = (it) => it.title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
 function Media({ item, className = "", muted = true, onAutoplayBlocked }) {
   if (item.video) {
     return (
@@ -68,7 +70,10 @@ function ratioParts(ratio) {
 
 export default function PixelGallery() {
   const [filter, setFilter] = useState("All");
-  const [active, setActive] = useState(null);
+  const [active, setActive] = useState(() => {
+    const i = pixelArt.findIndex((it) => `#${slug(it)}` === window.location.hash);
+    return i < 0 ? null : i;
+  });
   const [muted, setMuted] = useState(false);
   const [frame, setFrame] = useState({});
 
@@ -93,8 +98,12 @@ export default function PixelGallery() {
   useEffect(() => {
     if (active === null) {
       setMuted(false);
+      if (pixelArt.some((it) => `#${slug(it)}` === window.location.hash)) {
+        history.replaceState(null, "", "#pixel-art");
+      }
       return;
     }
+    history.replaceState(null, "", `#${slug(shown[active])}`);
     const onKey = (e) => {
       if (e.key === "Escape") setActive(null);
       if (e.key === "ArrowRight") setActive((i) => (i + 1) % shown.length);
