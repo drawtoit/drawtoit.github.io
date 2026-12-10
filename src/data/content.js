@@ -178,8 +178,13 @@ export const pixelArt = [
     tag: "Portrait",
     category: "Commissions",
     ratio: "aspect-video",
-    video: new URL("../assets/Goruma.mp4", import.meta.url).href,
-    sound: true,
+    frames: [
+      { title: "Goruma", video: new URL("../assets/Goruma.mp4", import.meta.url).href, sound: true },
+      { title: "Goruma presentation", src: new URL("../assets/GorumaPresentation.png", import.meta.url).href },
+      { title: "Goruma versions", src: new URL("../assets/GorumaVersions.png", import.meta.url).href },
+      { title: "Goruma concepts", src: new URL("../assets/GorumaConcepts.png", import.meta.url).href },
+      { title: "Goruma silhouettes", src: new URL("../assets/GorumaSilhouettes.png", import.meta.url).href },
+    ],
     credit: "Client · Reborn Planet Studios",
     description:
       "Character portrait made for Reborn Planet Studios. The brief asked for a character for a survival game set at sea.",
