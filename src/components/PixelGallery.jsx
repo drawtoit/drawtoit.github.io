@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Maximize2, Volume2, VolumeX, X } from "lucide-react";
 import Section from "./Section.jsx";
@@ -188,7 +189,7 @@ export default function PixelGallery() {
         ))}
       </div>
 
-      <AnimatePresence>
+      {createPortal(<AnimatePresence>
         {item && (
           <motion.div
             initial={{ opacity: 0 }}
@@ -300,7 +301,7 @@ export default function PixelGallery() {
             </button>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
     </Section>
   );
 }
