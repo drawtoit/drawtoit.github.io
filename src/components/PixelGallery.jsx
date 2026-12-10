@@ -11,6 +11,11 @@ const DEFAULT_VOLUME = 0.35;
 
 const slug = (it) => it.title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
+const fromHash = () => {
+  const i = pixelArt.findIndex((it) => `#${slug(it)}` === window.location.hash);
+  return i < 0 ? null : i;
+};
+
 function Media({ item, className = "", muted = true, onAutoplayBlocked }) {
   if (item.video) {
     return (
@@ -70,10 +75,18 @@ function ratioParts(ratio) {
 
 export default function PixelGallery() {
   const [filter, setFilter] = useState("All");
-  const [active, setActive] = useState(() => {
-    const i = pixelArt.findIndex((it) => `#${slug(it)}` === window.location.hash);
-    return i < 0 ? null : i;
-  });
+  const [active, setActive] = useState(fromHash);
+
+  useEffect(() => {
+    const onHash = () => {
+      const i = fromHash();
+      if (i === null) return;
+      setFilter("All");
+      setActive(i);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [muted, setMuted] = useState(false);
   const [frame, setFrame] = useState({});
 
@@ -98,7 +111,7 @@ export default function PixelGallery() {
   useEffect(() => {
     if (active === null) {
       setMuted(false);
-      if (pixelArt.some((it) => `#${slug(it)}` === window.location.hash)) {
+      if (fromHash() !== null) {
         history.replaceState(null, "", "#pixel-art");
       }
       return;
